@@ -24,15 +24,7 @@ $result1 = $stmt1->get_result();
 while ($row = $result1->fetch_assoc()) {
     $cases[] = $row;
 }
-// Fetch client-created cases
-$sql2 = "SELECT cc.*, NULL as attorney_name, 'client' as source FROM client_cases cc WHERE cc.client_id=? ORDER BY cc.created_at DESC";
-$stmt2 = $conn->prepare($sql2);
-$stmt2->bind_param('i', $client_id);
-$stmt2->execute();
-$result2 = $stmt2->get_result();
-while ($row = $result2->fetch_assoc()) {
-    $cases[] = $row;
-}
+
 // Sort all cases by created_at DESC, id DESC
 usort($cases, function($a, $b) {
     $dateA = isset($a['created_at']) ? strtotime($a['created_at']) : 0;
@@ -49,31 +41,7 @@ $notif_result = $notif_stmt->get_result();
 while ($row = $notif_result->fetch_assoc()) {
     $case_notifications[] = $row;
 }
-// Mark all cases as read for this client
-$conn->query("UPDATE client_cases SET is_read=1 WHERE client_id=$client_id AND is_read=0");
-if (isset($_POST['action']) && $_POST['action'] === 'add_case') {
-    $title = $_POST['title'];
-    $description = $_POST['description'];
-    $case_type = $_POST['case_type'];
-    $status = 'Pending'; // Always set to Pending for new cases
-    $next_hearing = !empty($_POST['next_hearing']) ? $_POST['next_hearing'] : null;
-    $stmt = $conn->prepare("INSERT INTO client_cases (title, description, case_type, status, next_hearing, client_id) VALUES (?, ?, ?, ?, ?, ?)");
-    $stmt->bind_param('sssssi', $title, $description, $case_type, $status, $next_hearing, $client_id);
-    $stmt->execute();
-    echo $stmt->affected_rows > 0 ? 'success' : 'error';
-    exit();
-}
-if (isset($_GET['fetch_last_case']) && $_GET['fetch_last_case'] == 1) {
-    $sql = "SELECT * FROM client_cases WHERE client_id=? ORDER BY created_at DESC, id DESC LIMIT 1";
-    $stmt = $conn->prepare($sql);
-    $stmt->bind_param('i', $client_id);
-    $stmt->execute();
-    $result = $stmt->get_result();
-    $row = $result->fetch_assoc();
-    header('Content-Type: application/json');
-    echo json_encode($row);
-    exit();
-}
+
 // Notification logic
 $new_cases = array_filter($cases, function($c) { return isset($c['is_read']) && $c['is_read'] == 0; });
 if (count($new_cases) > 0): ?>
@@ -181,9 +149,6 @@ if (count($new_cases) > 0): ?>
             </ul>
         </div>
         <div class="cases-container">
-            <div class="cases-header" style="margin-bottom: 18px;">
-                <button class="btn btn-primary" onclick="openAddCaseModal()"><i class="fas fa-plus"></i> Add New Case</button>
-            </div>
             <table class="cases-table">
                 <thead>
                     <tr>
@@ -234,47 +199,7 @@ if (count($new_cases) > 0): ?>
                 </div>
             </div>
         </div>
-        <!-- Add Case Modal -->
-        <div class="modal-overlay" id="addCaseOverlay" style="display:none;"></div>
-        <div class="modal" id="addCaseModal" style="display:none;z-index:1001;">
-            <div class="modal-content modern-modal">
-                <div class="modal-header">
-                    <h2>Add New Case</h2>
-                    <button class="close-modal" onclick="closeAddCaseModal()">&times;</button>
-                </div>
-                <div class="modal-body">
-                    <form id="addCaseForm">
-                        <div class="form-group">
-                            <label>Case Title</label>
-                            <input type="text" name="title" id="caseTitle" required>
-                        </div>
-                        <div class="form-group">
-                            <label>Case Type</label>
-                            <select name="case_type" id="caseType" required>
-                                <option value="">Select Type</option>
-                                <option value="Criminal">Criminal</option>
-                                <option value="Civil">Civil</option>
-                                <option value="Family">Family</option>
-                                <option value="Corporate">Corporate</option>
-                            </select>
-                        </div>
-                        <div class="form-group">
-                            <label>Next Hearing</label>
-                            <input type="date" name="next_hearing" id="caseNextHearing">
-                        </div>
-                        <div class="form-group">
-                            <label>Description</label>
-                            <textarea name="description" id="caseDescription" required></textarea>
-                        </div>
-                        <div class="form-actions">
-                            <button type="button" class="btn btn-secondary" onclick="closeAddCaseModal()">Cancel</button>
-                            <button type="submit" class="btn btn-primary">Add Case</button>
-                        </div>
-                    </form>
-                    <div id="caseSuccessMsg" style="display:none; color:green; margin-top:10px;">Case added successfully!</div>
-                </div>
-            </div>
-        </div>
+
         <!-- Conversation Modal -->
         <div class="modal" id="conversationModal" style="display:none;">
             <div class="modal-content" style="max-width:600px;">
@@ -547,52 +472,7 @@ if (count($new_cases) > 0): ?>
                     }
                 });
         }
-        function openAddCaseModal() {
-            document.getElementById('addCaseOverlay').style.display = 'block';
-            document.getElementById('addCaseModal').style.display = 'block';
-        }
-        function closeAddCaseModal() {
-            document.getElementById('addCaseOverlay').style.display = 'none';
-            document.getElementById('addCaseModal').style.display = 'none';
-            document.getElementById('addCaseForm').reset();
-            document.getElementById('caseSuccessMsg').style.display = 'none';
-        }
-        document.getElementById('addCaseForm').onsubmit = function(e) {
-            e.preventDefault();
-            const formData = new FormData(this);
-            formData.append('action', 'add_case');
-            fetch('client_cases.php', {
-                method: 'POST',
-                body: formData
-            }).then(r => r.text()).then(res => {
-                if (res === 'success') {
-                    document.getElementById('caseSuccessMsg').style.display = 'block';
-                    // Add the new case to the table dynamically
-                    // Fetch the latest case (assume it's the last inserted for this client)
-                    fetch('client_cases.php?fetch_last_case=1')
-                        .then(r => r.json())
-                        .then(newCase => {
-                            if (newCase && newCase.id) {
-                                const tbody = document.getElementById('casesTableBody');
-                                const tr = document.createElement('tr');
-                                tr.innerHTML = `
-                                    <td>${newCase.id}</td>
-                                    <td>${newCase.title}</td>
-                                    <td>${newCase.case_type ? newCase.case_type.charAt(0).toUpperCase() + newCase.case_type.slice(1).toLowerCase() : '-'}</td>
-                                    <td><span class="status-badge status-${(newCase.status || 'active').toLowerCase()}">${newCase.status || '-'}</span></td>
-                                    <td>-</td>
-                                    <td>${newCase.next_hearing || '-'}</td>
-                                    <td></td>
-                                `;
-                                tbody.prepend(tr);
-                            }
-                        });
-                    setTimeout(() => { closeAddCaseModal(); }, 1000);
-                } else {
-                    alert('Error adding case.');
-                }
-            });
-        };
+
         function toggleNotifDropdown(e) {
             e.stopPropagation();
             var dropdown = document.getElementById('notifDropdown');

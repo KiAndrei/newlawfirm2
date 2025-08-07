@@ -221,26 +221,259 @@ if (isset($_POST['action']) && $_POST['action'] === 'create_case_from_chat') {
         </div>
     </div>
     <style>
-        .chat-container { display: flex; height: 80vh; background: #fff; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.07); overflow: hidden; }
-        .attorney-list { width: 260px; background: #f7f7f7; border-right: 1px solid #eee; padding: 20px 0; }
-        .attorney-list h3 { text-align: center; margin-bottom: 18px; color: #1976d2; }
-        .attorney-list ul { list-style: none; padding: 0; margin: 0; }
-        .attorney-item { display: flex; align-items: center; gap: 12px; padding: 12px 24px; cursor: pointer; border-radius: 8px; transition: background 0.2s; }
-        .attorney-item.active, .attorney-item:hover { background: #e3f2fd; }
-        .attorney-item img { width: 38px; height: 38px; border-radius: 50%; }
-        .chat-area { flex: 1; display: flex; flex-direction: column; }
-        .chat-header { display: flex; align-items: center; justify-content: space-between; padding: 18px 24px; border-bottom: 1px solid #eee; background: #fafafa; }
-        .chat-header h2 { margin: 0; font-size: 1.2rem; color: #1976d2; }
-        .new-case-badge { background: #28a745; color: #fff; font-size: 0.85em; padding: 3px 12px; border-radius: 8px; margin-left: 10px; }
-        .chat-messages { flex: 1; padding: 24px; overflow-y: auto; background: #f9f9f9; }
-        .message-bubble { max-width: 70%; margin-bottom: 14px; padding: 12px 18px; border-radius: 16px; font-size: 1rem; position: relative; }
-        .message-bubble.sent { background: #e3f2fd; margin-left: auto; }
-        .message-bubble.received { background: #fff; border: 1px solid #eee; }
-        .message-meta { font-size: 0.85em; color: #888; margin-top: 4px; text-align: right; }
-        .chat-compose { display: flex; gap: 10px; padding: 18px 24px; border-top: 1px solid #eee; background: #fafafa; }
-        .chat-compose textarea { flex: 1; border-radius: 8px; border: 1px solid #ddd; padding: 10px; resize: none; font-size: 1rem; }
-        .chat-compose button { padding: 10px 24px; border-radius: 8px; background: #1976d2; color: #fff; border: none; font-weight: 500; cursor: pointer; }
-        @media (max-width: 900px) { .chat-container { flex-direction: column; height: auto; } .attorney-list { width: 100%; border-right: none; border-bottom: 1px solid #eee; } }
+        .chat-container { 
+            display: flex; 
+            height: 80vh; 
+            background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+            border-radius: 15px; 
+            box-shadow: 0 8px 25px rgba(0,0,0,0.1);
+            overflow: hidden;
+            border: 1px solid rgba(128, 0, 0, 0.1);
+            position: relative;
+            z-index: 1;
+        }
+        
+        .attorney-list { 
+            width: 280px; 
+            background: linear-gradient(180deg, rgba(128, 0, 0, 0.9) 0%, rgba(169, 68, 66, 0.9) 100%);
+            border-right: 2px solid rgba(255, 255, 255, 0.2);
+            padding: 20px 0;
+            position: relative;
+            background-image: url('images/atty2.jpg');
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+        }
+        
+        .attorney-list::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(180deg, rgba(128, 0, 0, 0.8) 0%, rgba(169, 68, 66, 0.8) 100%);
+            opacity: 1;
+        }
+        
+        .attorney-list h3 { 
+            text-align: center; 
+            margin-bottom: 25px; 
+            color: #fff0f0;
+            font-size: 1.4rem;
+            font-weight: 600;
+            position: relative;
+            z-index: 1;
+        }
+        
+        .attorney-list ul { 
+            list-style: none; 
+            padding: 0; 
+            margin: 0;
+            position: relative;
+            z-index: 1;
+        }
+        
+        .attorney-item { 
+            display: flex; 
+            align-items: center; 
+            gap: 15px; 
+            padding: 15px 25px; 
+            cursor: pointer; 
+            border-radius: 12px; 
+            margin: 0 15px 8px 15px;
+            transition: all 0.3s ease;
+            border: 1px solid transparent;
+        }
+        
+        .attorney-item.active, .attorney-item:hover { 
+            background: rgba(255, 255, 255, 0.15);
+            border-color: rgba(255, 255, 255, 0.3);
+            transform: translateX(5px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+        
+        .attorney-item img { 
+            width: 45px; 
+            height: 45px; 
+            border-radius: 50%;
+            border: 3px solid rgba(255, 255, 255, 0.3);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+        }
+        
+        .attorney-item span {
+            color: #fff0f0;
+            font-weight: 500;
+            font-size: 0.95rem;
+        }
+        
+        .chat-area { 
+            flex: 1; 
+            display: flex; 
+            flex-direction: column;
+            background: linear-gradient(135deg, #ffffff 0%, #f8f9fa 100%);
+            position: relative;
+            background-image: url('images/atty3.jpg');
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+        }
+        
+        .chat-area::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.9) 0%, rgba(248, 249, 250, 0.9) 100%);
+            opacity: 1;
+        }
+        
+        .chat-header { 
+            display: flex; 
+            align-items: center; 
+            justify-content: space-between; 
+            padding: 20px 30px; 
+            border-bottom: 2px solid rgba(128, 0, 0, 0.1);
+            background: linear-gradient(90deg, rgba(128, 0, 0, 0.9) 0%, rgba(169, 68, 66, 0.9) 100%);
+            position: relative;
+            z-index: 1;
+            backdrop-filter: blur(10px);
+        }
+        
+        .chat-header h2 { 
+            margin: 0; 
+            font-size: 1.3rem; 
+            color: #fff0f0;
+            font-weight: 600;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        
+        .chat-messages { 
+            flex: 1; 
+            padding: 25px 30px; 
+            overflow-y: auto; 
+            position: relative;
+            z-index: 1;
+        }
+        
+        .message-bubble { 
+            max-width: 75%; 
+            margin-bottom: 20px; 
+            padding: 15px 20px; 
+            border-radius: 20px; 
+            font-size: 1rem; 
+            position: relative;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        
+        .message-bubble.sent { 
+            background: linear-gradient(135deg, rgba(128, 0, 0, 0.9) 0%, rgba(169, 68, 66, 0.9) 100%);
+            color: #fff0f0;
+            margin-left: auto;
+            border-bottom-right-radius: 5px;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+        
+        .message-bubble.received { 
+            background: rgba(255, 255, 255, 0.95);
+            border: 1px solid rgba(128, 0, 0, 0.2);
+            color: #2c3e50;
+            border-bottom-left-radius: 5px;
+            backdrop-filter: blur(10px);
+        }
+        
+        .message-meta { 
+            font-size: 0.8em; 
+            color: rgba(255, 255, 255, 0.8); 
+            margin-top: 8px; 
+            text-align: right;
+        }
+        
+        .message-bubble.received .message-meta {
+            color: rgba(44, 62, 80, 0.6);
+        }
+        
+        .chat-compose { 
+            display: flex; 
+            gap: 15px; 
+            padding: 20px 30px; 
+            border-top: 2px solid rgba(128, 0, 0, 0.1);
+            background: linear-gradient(90deg, rgba(128, 0, 0, 0.9) 0%, rgba(169, 68, 66, 0.9) 100%);
+            position: relative;
+            z-index: 1;
+            backdrop-filter: blur(10px);
+        }
+        
+        .chat-compose textarea { 
+            flex: 1; 
+            border-radius: 25px; 
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            padding: 15px 20px; 
+            resize: none; 
+            font-size: 1rem;
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(5px);
+            transition: all 0.3s ease;
+        }
+        
+        .chat-compose textarea:focus {
+            outline: none;
+            border-color: rgba(255, 255, 255, 0.8);
+            box-shadow: 0 0 20px rgba(255, 255, 255, 0.3);
+        }
+        
+        .chat-compose button { 
+            padding: 15px 30px; 
+            border-radius: 25px; 
+            background: linear-gradient(135deg, #2c3e50 0%, #34495e 100%);
+            color: #fff; 
+            border: none; 
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+        }
+        
+        .chat-compose button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(0,0,0,0.3);
+        }
+        
+        /* Custom scrollbar */
+        .chat-messages::-webkit-scrollbar {
+            width: 8px;
+        }
+        
+        .chat-messages::-webkit-scrollbar-track {
+            background: rgba(128, 0, 0, 0.1);
+            border-radius: 10px;
+        }
+        
+        .chat-messages::-webkit-scrollbar-thumb {
+            background: linear-gradient(135deg, #800000 0%, #a94442 100%);
+            border-radius: 10px;
+        }
+        
+        .chat-messages::-webkit-scrollbar-thumb:hover {
+            background: linear-gradient(135deg, #a94442 0%, #800000 100%);
+        }
+        
+        @media (max-width: 900px) { 
+            .chat-container { 
+                flex-direction: column; 
+                height: auto; 
+            } 
+            .attorney-list { 
+                width: 100%; 
+                border-right: none; 
+                border-bottom: 1px solid rgba(255, 255, 255, 0.1); 
+            } 
+        }
+        
         .header {
             display: flex;
             justify-content: space-between;
@@ -252,6 +485,7 @@ if (isset($_POST['action']) && $_POST['action'] === 'create_case_from_chat') {
             margin-bottom: 18px;
             min-height: 56px;
         }
+        
         .notification-btn {
             background: none;
             border: none;
@@ -261,6 +495,7 @@ if (isset($_POST['action']) && $_POST['action'] === 'create_case_from_chat') {
             position: relative;
             padding: 0 6px;
         }
+        
         .notif-badge {
             position: absolute;
             top: -6px;
@@ -274,6 +509,7 @@ if (isset($_POST['action']) && $_POST['action'] === 'create_case_from_chat') {
             min-width: 18px;
             text-align: center;
         }
+        
         .notification-list-dropdown {
             position: absolute;
             right: 0;
@@ -287,6 +523,7 @@ if (isset($_POST['action']) && $_POST['action'] === 'create_case_from_chat') {
             padding: 0;
             display: none;
         }
+        
         .notification-list-dropdown ul {
             list-style: none;
             margin: 0;
@@ -294,13 +531,18 @@ if (isset($_POST['action']) && $_POST['action'] === 'create_case_from_chat') {
             max-height: 260px;
             overflow-y: auto;
         }
+        
         .notification-list-dropdown li {
             padding: 10px 18px 6px 18px;
             font-size: 0.97rem;
             border-bottom: 1px solid #f0eaea;
             color: #800000;
         }
-        .notification-list-dropdown li:last-child { border-bottom: none; }
+        
+        .notification-list-dropdown li:last-child { 
+            border-bottom: none; 
+        }
+        
         .notif-dropdown-header {
             font-weight: 700;
             color: #a94442;
@@ -309,53 +551,93 @@ if (isset($_POST['action']) && $_POST['action'] === 'create_case_from_chat') {
             background: #faf9f6;
             border-radius: 10px 10px 0 0;
         }
-        .notif-empty { color: #888; text-align: center; padding: 18px 0; }
-        .notif-date { color: #b8860b; font-size: 0.85em; margin-right: 6px; }
-        .notif-title { color: #800000; }
-        @media (max-width: 900px) { .header { flex-direction: column; align-items: flex-start; gap: 10px; } }
+        
+        .notif-empty { 
+            color: #888; 
+            text-align: center; 
+            padding: 18px 0; 
+        }
+        
+        .notif-date { 
+            color: #b8860b; 
+            font-size: 0.85em; 
+            margin-right: 6px; 
+        }
+        
+        .notif-title { 
+            color: #800000; 
+        }
+        
+        @media (max-width: 900px) { 
+            .header { 
+                flex-direction: column; 
+                align-items: flex-start; 
+                gap: 15px; 
+            }
+        }
+        
         .profile-dropdown {
             position: relative;
         }
+        
         .profile-dropdown-btn {
             background: none;
             border: none;
             padding: 0;
             cursor: pointer;
+            transition: all 0.3s ease;
         }
+        
+        .profile-dropdown-btn:hover {
+            transform: scale(1.05);
+        }
+        
         .profile-dropdown-btn img {
-            width: 44px;
-            height: 44px;
+            width: 48px;
+            height: 48px;
             border-radius: 50%;
-            border: 2px solid #1976d2;
-            box-shadow: 0 2px 8px rgba(44,0,0,0.10);
-            transition: box-shadow 0.2s;
+            border: 3px solid #800000;
+            box-shadow: 0 4px 12px rgba(128, 0, 0, 0.3);
+            transition: all 0.3s ease;
         }
+        
         .profile-dropdown-content {
             display: none;
             position: absolute;
             right: 0;
-            background: #fff;
-            min-width: 160px;
-            box-shadow: 0 4px 16px rgba(44,0,0,0.13);
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            min-width: 180px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.15);
             z-index: 100;
-            border-radius: 10px;
+            border-radius: 15px;
             overflow: hidden;
-            margin-top: 8px;
+            margin-top: 10px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
         }
+        
         .profile-dropdown.show .profile-dropdown-content {
             display: block;
         }
+        
         .profile-dropdown-content a {
-            color: #800000;
-            padding: 12px 18px;
+            color: #2c3e50;
+            padding: 15px 20px;
             text-decoration: none;
             display: block;
             font-weight: 500;
-            transition: background 0.2s, color 0.2s;
+            transition: all 0.3s ease;
+            border-bottom: 1px solid rgba(128, 0, 0, 0.1);
         }
+        
+        .profile-dropdown-content a:last-child {
+            border-bottom: none;
+        }
+        
         .profile-dropdown-content a:hover {
-            background: #faf9f6;
-            color: #a94442;
+            background: linear-gradient(135deg, rgba(128, 0, 0, 0.1) 0%, rgba(169, 68, 66, 0.1) 100%);
+            color: #800000;
+            transform: translateX(5px);
         }
     </style>
     <script>

@@ -14,19 +14,69 @@ if ($res && $row = $res->fetch_assoc()) {
 if (!$profile_image || !file_exists($profile_image)) {
     $profile_image = 'assets/images/client-avatar.png';
 }
-// Fetch all events for this client
+// Fetch all scheduled events for this client
 $events = [];
 $res = $conn->query("SELECT cs.*, ac.title as case_title, uf.name as attorney_name FROM case_schedules cs LEFT JOIN attorney_cases ac ON cs.case_id = ac.id LEFT JOIN user_form uf ON ac.attorney_id = uf.id WHERE cs.client_id=$client_id ORDER BY cs.date, cs.time");
 while ($row = $res->fetch_assoc()) $events[] = $row;
+
+// Fetch client cases with next_hearing dates
+$client_cases = [];
+$res = $conn->query("SELECT cc.*, uf.name as attorney_name FROM client_cases cc LEFT JOIN user_form uf ON cc.attorney_id = uf.id WHERE cc.client_id=$client_id AND cc.next_hearing IS NOT NULL AND cc.next_hearing != '' ORDER BY cc.next_hearing");
+while ($row = $res->fetch_assoc()) $client_cases[] = $row;
+
+// Fetch attorney cases assigned to this client with next_hearing dates
+$attorney_cases = [];
+$res = $conn->query("SELECT ac.*, uf.name as attorney_name FROM attorney_cases ac LEFT JOIN user_form uf ON ac.attorney_id = uf.id WHERE ac.client_id=$client_id AND ac.next_hearing IS NOT NULL AND ac.next_hearing != '' ORDER BY ac.next_hearing");
+while ($row = $res->fetch_assoc()) $attorney_cases[] = $row;
+
 // Fetch recent cases for notification (last 10)
 $case_notifications = [];
-$notif_stmt = $conn->prepare("SELECT title, created_at FROM attorney_cases WHERE client_id=? ORDER BY created_at DESC LIMIT 10");
+$notif_stmt = $conn->prepare("SELECT id, title, created_at FROM attorney_cases WHERE client_id=? ORDER BY created_at DESC LIMIT 10");
 $notif_stmt->bind_param('i', $client_id);
 $notif_stmt->execute();
 $notif_result = $notif_stmt->get_result();
 while ($row = $notif_result->fetch_assoc()) {
     $case_notifications[] = $row;
 }
+
+// Fetch recent messages for notification (last 10)
+$message_notifications = [];
+$msg_stmt = $conn->prepare("SELECT id, message, sent_at FROM client_messages WHERE client_id=? ORDER BY sent_at DESC LIMIT 10");
+$msg_stmt->bind_param('i', $client_id);
+$msg_stmt->execute();
+$msg_result = $msg_stmt->get_result();
+while ($row = $msg_result->fetch_assoc()) {
+    $message_notifications[] = $row;
+}
+
+// Combine notifications and sort by date
+$all_notifications = [];
+foreach ($case_notifications as $case) {
+    $all_notifications[] = [
+        'type' => 'case',
+        'id' => $case['id'],
+        'title' => $case['title'],
+        'date' => $case['created_at'],
+        'text' => 'New case: ' . $case['title']
+    ];
+}
+foreach ($message_notifications as $msg) {
+    $all_notifications[] = [
+        'type' => 'message',
+        'id' => $msg['id'],
+        'title' => 'New Message',
+        'date' => $msg['sent_at'],
+        'text' => 'New message received'
+    ];
+}
+
+// Sort by date (newest first)
+usort($all_notifications, function($a, $b) {
+    return strtotime($b['date']) - strtotime($a['date']);
+});
+
+// Limit to 10 total notifications
+$all_notifications = array_slice($all_notifications, 0, 10);
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -110,6 +160,45 @@ while ($row = $notif_result->fetch_assoc()) {
         .notif-empty { color: #888; text-align: center; padding: 18px 0; }
         .notif-date { color: #b8860b; font-size: 0.85em; margin-right: 6px; }
         .notif-title { color: #800000; }
+        
+        /* Enhanced notification styling */
+        .notification-item {
+            cursor: pointer;
+            transition: background-color 0.2s ease;
+            padding: 12px 18px;
+            border-bottom: 1px solid #f0eaea;
+        }
+        .notification-item:hover {
+            background-color: #f8f9fa;
+        }
+        .notification-item:last-child {
+            border-bottom: none;
+        }
+        .notif-content {
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+        }
+        .notif-icon {
+            color: #800000;
+            font-size: 1.1em;
+            margin-top: 2px;
+        }
+        .notif-text {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+        .notif-text .notif-title {
+            font-weight: 500;
+            color: #800000;
+            font-size: 0.95em;
+        }
+        .notif-text .notif-date {
+            color: #666;
+            font-size: 0.8em;
+        }
         @media (max-width: 900px) { .header { flex-direction: column; align-items: flex-start; gap: 10px; } }
         .calendar-container {
             background: white;
@@ -117,6 +206,10 @@ while ($row = $notif_result->fetch_assoc()) {
             padding: 20px;
             margin: 20px 0;
             box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+        }
+        
+        #calendar {
+            height: 600px; /* Increased calendar height for better visibility */
         }
 
         .calendar-views {
@@ -236,18 +329,67 @@ while ($row = $notif_result->fetch_assoc()) {
             background: #faf9f6;
             color: #a94442;
         }
-        .fc .fc-toolbar-title { font-size: 1.3em; color: #800000; font-weight: 600; }
+        .fc .fc-toolbar-title { 
+            font-size: 1.3em; 
+            color: #800000; 
+            font-weight: 600; 
+        }
+        
+        /* Calendar navigation buttons - maroon theme */
+        .fc .fc-button-primary {
+            background-color: #800000 !important;
+            border-color: #800000 !important;
+            color: white !important;
+        }
+        .fc .fc-button-primary:hover {
+            background-color: #a94442 !important;
+            border-color: #a94442 !important;
+        }
+        .fc .fc-button-primary:focus {
+            background-color: #800000 !important;
+            border-color: #800000 !important;
+            box-shadow: 0 0 0 0.2rem rgba(128, 0, 0, 0.25) !important;
+        }
+        .fc .fc-button-primary:not(:disabled):active {
+            background-color: #6b0000 !important;
+            border-color: #6b0000 !important;
+        }
+        .fc .fc-button-primary:not(:disabled).fc-button-active {
+            background-color: #a94442 !important;
+            border-color: #a94442 !important;
+        }
+        
         .fc-event {
             border-radius: 8px;
             border: none;
+            font-size: 0.9em;
+            padding: 3px 8px;
+            box-shadow: 0 2px 6px rgba(128,0,0,0.1);
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .fc-event:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(128,0,0,0.15);
+        }
+        .fc-event.hearing {
+            background: linear-gradient(135deg, #dc3545 0%, #c82333 100%);
+            color: #fff;
+            font-weight: 600;
+        }
+        .fc-event.appointment {
+            background: linear-gradient(135deg, #28a745 0%, #20c997 100%);
+            color: #fff;
+            font-weight: 500;
+        }
+        .fc-event.case {
+            background: linear-gradient(135deg, #007bff 0%, #0056b3 100%);
+            color: #fff;
+            font-weight: 500;
+        }
+        .fc-event .fc-icon {
+            margin-right: 4px;
             font-size: 1em;
-            padding: 2px 6px;
-            box-shadow: 0 2px 6px rgba(128,0,0,0.07);
-            background: linear-gradient(90deg, #fff0f0 0%, #f8e6e6 100%);
-            color: #800000;
-            display: flex;
-            align-items: center;
-            gap: 6px;
         }
         .fc-event.hearing {
             background: linear-gradient(90deg, #ffeaea 0%, #ffd6d6 100%);
@@ -263,12 +405,14 @@ while ($row = $notif_result->fetch_assoc()) {
             gap: 18px;
             margin: 12px 0 0 8px;
             align-items: center;
+            flex-wrap: wrap;
         }
         .legend-item {
             display: flex;
             align-items: center;
             gap: 6px;
-            font-size: 0.98em;
+            font-size: 0.9em;
+            color: #666;
         }
         .legend-dot {
             width: 16px;
@@ -278,6 +422,142 @@ while ($row = $notif_result->fetch_assoc()) {
         }
         .legend-dot.hearing { background: #dc3545; }
         .legend-dot.appointment { background: #28a745; }
+        .legend-dot.case { background: #007bff; }
+        
+        /* Professional Modal Styling */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.6);
+            z-index: 2000;
+            backdrop-filter: blur(4px);
+        }
+        .modal-content {
+            background: #fff;
+            border-radius: 16px;
+            max-width: 600px;
+            margin: 40px auto;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.2);
+            overflow: hidden;
+            animation: modalSlideIn 0.3s ease-out;
+        }
+        @keyframes modalSlideIn {
+            from {
+                opacity: 0;
+                transform: translateY(-50px) scale(0.95);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
+        .modal-header {
+            background: linear-gradient(135deg, #800000 0%, #a94442 100%);
+            color: white;
+            padding: 20px 24px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .modal-header h2 {
+            margin: 0;
+            font-size: 1.4rem;
+            font-weight: 600;
+        }
+        .close-modal {
+            background: none;
+            border: none;
+            color: white;
+            font-size: 1.8rem;
+            cursor: pointer;
+            padding: 0;
+            width: 30px;
+            height: 30px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+            transition: background 0.2s;
+        }
+        .close-modal:hover {
+            background: rgba(255,255,255,0.2);
+        }
+        .modal-body {
+            padding: 24px;
+        }
+        .modal-footer {
+            padding: 16px 24px;
+            background: #f8f9fa;
+            border-top: 1px solid #e9ecef;
+            display: flex;
+            justify-content: flex-end;
+            gap: 12px;
+        }
+        .event-details {
+            display: grid;
+            gap: 20px;
+        }
+        .detail-section {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 12px;
+            border-left: 4px solid #800000;
+        }
+        .detail-section h3 {
+            margin: 0 0 16px 0;
+            color: #800000;
+            font-size: 1.1rem;
+            font-weight: 600;
+        }
+        .detail-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 0;
+            border-bottom: 1px solid #e9ecef;
+        }
+        .detail-row:last-child {
+            border-bottom: none;
+        }
+        .detail-label {
+            font-weight: 600;
+            color: #495057;
+            min-width: 120px;
+        }
+        .detail-value {
+            color: #212529;
+            text-align: right;
+            flex: 1;
+        }
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 8px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+            text-decoration: none;
+            display: inline-block;
+        }
+        .btn-primary {
+            background: #800000;
+            color: white;
+        }
+        .btn-primary:hover {
+            background: #a94442;
+            transform: translateY(-1px);
+        }
+        .btn-secondary {
+            background: #6c757d;
+            color: white;
+        }
+        .btn-secondary:hover {
+            background: #5a6268;
+        }
     </style>
     <script src="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/main.min.js"></script>
 </head>
@@ -312,20 +592,34 @@ while ($row = $notif_result->fetch_assoc()) {
                 <div class="notification-dropdown" style="position: relative;">
                     <button class="notification-btn" onclick="toggleNotifDropdown(event)">
                         <i class="fas fa-bell"></i>
-                        <?php if (count($case_notifications) > 0): ?>
-                        <span class="notif-badge"><?= count($case_notifications) ?></span>
+                        <?php if (count($all_notifications) > 0): ?>
+                        <span class="notif-badge"><?= count($all_notifications) ?></span>
                         <?php endif; ?>
                     </button>
                     <div class="notification-list-dropdown" id="notifDropdown" style="display:none;">
                         <div class="notif-dropdown-header">Notifications</div>
                         <ul>
-                        <?php if (count($case_notifications) === 0): ?>
+                        <?php if (count($all_notifications) === 0): ?>
                             <li class="notif-empty">No notifications yet.</li>
                         <?php else: ?>
-                            <?php foreach ($case_notifications as $notif): ?>
-                                <li>
-                                    <span class="notif-date"><?= htmlspecialchars($notif['created_at']) ?>:</span>
-                                    <span class="notif-title">New case: <b><?= htmlspecialchars($notif['title']) ?></b></span>
+                            <?php foreach ($all_notifications as $notif): ?>
+                                <li class="notification-item" 
+                                    data-type="<?= htmlspecialchars($notif['type']) ?>" 
+                                    data-id="<?= htmlspecialchars($notif['id']) ?>"
+                                    onclick="handleNotificationClick('<?= htmlspecialchars($notif['type']) ?>', <?= htmlspecialchars($notif['id']) ?>)">
+                                    <div class="notif-content">
+                                        <div class="notif-icon">
+                                            <?php if ($notif['type'] === 'case'): ?>
+                                                <i class="fas fa-gavel"></i>
+                                            <?php else: ?>
+                                                <i class="fas fa-envelope"></i>
+                                            <?php endif; ?>
+                                        </div>
+                                        <div class="notif-text">
+                                            <span class="notif-title"><?= htmlspecialchars($notif['text']) ?></span>
+                                            <span class="notif-date"><?= htmlspecialchars(date('M j, Y g:i A', strtotime($notif['date']))) ?></span>
+                                        </div>
+                                    </div>
                                 </li>
                             <?php endforeach; ?>
                         <?php endif; ?>
@@ -373,8 +667,9 @@ while ($row = $notif_result->fetch_assoc()) {
         <div class="calendar-container">
             <div id="calendar"></div>
             <div class="calendar-legend">
-                <div class="legend-item"><span class="legend-dot hearing"></span> Hearing</div>
+                <div class="legend-item"><span class="legend-dot hearing"></span> Court Hearing</div>
                 <div class="legend-item"><span class="legend-dot appointment"></span> Appointment</div>
+                <div class="legend-item"><span class="legend-dot case"></span> Case Update</div>
             </div>
         </div>
 
@@ -420,24 +715,96 @@ while ($row = $notif_result->fetch_assoc()) {
             </table>
         </div>
 
-        <!-- Event Details Modal -->
+        <!-- Attorney Cases with Next Hearing -->
+        <?php if (!empty($attorney_cases)): ?>
+        <div class="table-container">
+            <div class="table-header">
+                <h2 class="table-title">Attorney Cases with Next Hearing</h2>
+            </div>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Case Title</th>
+                        <th>Attorney</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php foreach ($attorney_cases as $ac): ?>
+                    <tr>
+                        <td><?= htmlspecialchars($ac['next_hearing']) ?></td>
+                        <td><?= htmlspecialchars($ac['title']) ?></td>
+                        <td><?= htmlspecialchars($ac['attorney_name'] ?? '-') ?></td>
+                        <td>
+                            <span class="status-badge status-upcoming"><?= htmlspecialchars($ac['status'] ?? 'Active') ?></span>
+                        </td>
+                        <td>
+                            <button class="btn btn-primary btn-xs view-info-btn" 
+                                data-type="Hearing"
+                                data-date="<?= htmlspecialchars($ac['next_hearing']) ?>"
+                                data-time=""
+                                data-location="Court Hearing"
+                                data-case="<?= htmlspecialchars($ac['title']) ?>"
+                                data-attorney="<?= htmlspecialchars($ac['attorney_name'] ?? '-') ?>"
+                                data-description="<?= htmlspecialchars($ac['description'] ?? '-') ?>"
+                                data-title="Attorney Case: <?= htmlspecialchars($ac['title']) ?>"
+                                style="font-size:0.9em; padding:6px 12px; border-radius:6px; background:#800000; color:#fff; border:none; cursor:pointer;">View Details</button>
+                        </td>
+                    </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+        <?php endif; ?>
+
+        <!-- Professional Event Details Modal -->
         <div class="modal" id="eventModal">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h2>Appointment Details</h2>
+                    <h2><i class="fas fa-calendar-check"></i> Event Details</h2>
                     <button class="close-modal">&times;</button>
                 </div>
                 <div class="modal-body">
-                    <div class="event-info">
-                        <div class="info-group">
-                            <h3>Appointment Information</h3>
-                            <div class="info-item"><span class="label">Type:</span><span class="value" id="modalType"></span></div>
-                            <div class="info-item"><span class="label">Date:</span><span class="value" id="modalDate"></span></div>
-                            <div class="info-item"><span class="label">Time:</span><span class="value" id="modalTime"></span></div>
-                            <div class="info-item"><span class="label">Location:</span><span class="value" id="modalLocation"></span></div>
-                            <div class="info-item"><span class="label">Case:</span><span class="value" id="modalCase"></span></div>
-                            <div class="info-item"><span class="label">Attorney:</span><span class="value" id="modalAttorney"></span></div>
-                            <div class="info-item"><span class="label">Description:</span><span class="value" id="modalDescription"></span></div>
+                    <div class="event-details">
+                        <div class="detail-section">
+                            <h3><i class="fas fa-info-circle"></i> Event Information</h3>
+                            <div class="detail-row">
+                                <span class="detail-label">Event Type:</span>
+                                <span class="detail-value" id="modalType"></span>
+                            </div>
+                            <div class="detail-row">
+                                <span class="detail-label">Title:</span>
+                                <span class="detail-value" id="modalTitle"></span>
+                            </div>
+                            <div class="detail-row">
+                                <span class="detail-label">Date:</span>
+                                <span class="detail-value" id="modalDate"></span>
+                            </div>
+                            <div class="detail-row">
+                                <span class="detail-label">Time:</span>
+                                <span class="detail-value" id="modalTime"></span>
+                            </div>
+                            <div class="detail-row">
+                                <span class="detail-label">Location:</span>
+                                <span class="detail-value" id="modalLocation"></span>
+                            </div>
+                        </div>
+                        <div class="detail-section">
+                            <h3><i class="fas fa-gavel"></i> Case Information</h3>
+                            <div class="detail-row">
+                                <span class="detail-label">Case Title:</span>
+                                <span class="detail-value" id="modalCase"></span>
+                            </div>
+                            <div class="detail-row">
+                                <span class="detail-label">Attorney:</span>
+                                <span class="detail-value" id="modalAttorney"></span>
+                            </div>
+                            <div class="detail-row">
+                                <span class="detail-label">Description:</span>
+                                <span class="detail-value" id="modalDescription"></span>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -460,6 +827,20 @@ while ($row = $notif_result->fetch_assoc()) {
                 }
             });
         }
+        
+        function handleNotificationClick(type, id) {
+            // Close the dropdown
+            document.getElementById('notifDropdown').style.display = 'none';
+            
+            // Navigate based on notification type
+            if (type === 'case') {
+                // Navigate to client cases page
+                window.location.href = 'client_cases.php';
+            } else if (type === 'message') {
+                // Navigate to messages page
+                window.location.href = 'client_messages.php';
+            }
+        }
         function toggleProfileDropdown(e) {
             e.stopPropagation();
             var dropdown = document.getElementById('profileDropdownContent');
@@ -472,7 +853,54 @@ while ($row = $notif_result->fetch_assoc()) {
             });
         }
         document.addEventListener('DOMContentLoaded', function() {
-            // Replace hardcoded events with PHP-generated events
+            // Prepare events data for calendar
+            var calendarEvents = [];
+            
+            // Add scheduled events
+            <?php foreach ($events as $ev): ?>
+            calendarEvents.push({
+                title: '<?= addslashes($ev['type']) ?>: <?= addslashes($ev['title']) ?>',
+                start: '<?= $ev['date'] . 'T' . $ev['time'] ?>',
+                description: '<?= addslashes($ev['description'] ?? '') ?>',
+                location: '<?= addslashes($ev['location'] ?? '') ?>',
+                case: '<?= addslashes($ev['case_title'] ?? '') ?>',
+                attorney: '<?= addslashes($ev['attorney_name'] ?? '') ?>',
+                type: '<?= addslashes($ev['type']) ?>',
+                eventType: 'scheduled',
+                className: '<?= strtolower($ev['type']) ?>'
+            });
+            <?php endforeach; ?>
+            
+            // Add client cases with next_hearing dates
+            <?php foreach ($client_cases as $cc): ?>
+            calendarEvents.push({
+                title: 'Case: <?= addslashes($cc['title']) ?>',
+                start: '<?= $cc['next_hearing'] ?>',
+                description: '<?= addslashes($cc['description'] ?? '') ?>',
+                location: 'Court Hearing',
+                case: '<?= addslashes($cc['title']) ?>',
+                attorney: '<?= addslashes($cc['attorney_name'] ?? '') ?>',
+                type: 'Hearing',
+                eventType: 'case',
+                className: 'case'
+            });
+            <?php endforeach; ?>
+            
+            // Add attorney cases assigned to this client with next_hearing dates
+            <?php foreach ($attorney_cases as $ac): ?>
+            calendarEvents.push({
+                title: 'Attorney Case: <?= addslashes($ac['title']) ?>',
+                start: '<?= $ac['next_hearing'] ?>',
+                description: '<?= addslashes($ac['description'] ?? '') ?>',
+                location: 'Court Hearing',
+                case: '<?= addslashes($ac['title']) ?>',
+                attorney: '<?= addslashes($ac['attorney_name'] ?? '') ?>',
+                type: 'Hearing',
+                eventType: 'attorney_case',
+                className: 'case'
+            });
+            <?php endforeach; ?>
+
             var calendarEl = document.getElementById('calendar');
             var calendar = new FullCalendar.Calendar(calendarEl, {
                 initialView: 'dayGridMonth',
@@ -482,55 +910,24 @@ while ($row = $notif_result->fetch_assoc()) {
                     right: 'dayGridMonth,timeGridWeek'
                 },
                 eventClassNames: function(arg) {
-                    if (arg.event.extendedProps.type === 'Hearing' || arg.event.title.startsWith('Hearing')) {
-                        return ['hearing'];
-                    }
-                    return [];
+                    return [arg.event.extendedProps.className || 'appointment'];
                 },
                 eventContent: function(arg) {
                     let icon = '';
-                    if (arg.event.extendedProps.type === 'Hearing' || arg.event.title.startsWith('Hearing')) {
+                    if (arg.event.extendedProps.type === 'Hearing') {
                         icon = '<i class="fas fa-gavel fc-icon"></i>';
+                    } else if (arg.event.extendedProps.eventType === 'case' || arg.event.extendedProps.eventType === 'attorney_case') {
+                        icon = '<i class="fas fa-balance-scale fc-icon"></i>';
                     } else {
                         icon = '<i class="fas fa-calendar-check fc-icon"></i>';
                     }
                     return { html: icon + '<span>' + arg.event.title + '</span>' };
                 },
-                events: [
-                    <?php foreach ($events as $ev): ?>
-                    {
-                        title: '<?= addslashes($ev['type']) ?>: <?= addslashes($ev['title']) ?>',
-                        start: '<?= $ev['date'] . 'T' . $ev['time'] ?>',
-                        description: '<?= addslashes($ev['description']) ?>',
-                        location: '<?= addslashes($ev['location']) ?>',
-                        case: '<?= addslashes($ev['case_title']) ?>',
-                        attorney: '<?= addslashes($ev['attorney_name']) ?>',
-                        type: '<?= addslashes($ev['type']) ?>',
-                        // color property removed for hearings, CSS will handle
-                    },
-                    <?php endforeach; ?>
-                    <?php
-                    // Also show all client cases with a next_hearing date (from client_cases table)
-                    $client_cases = $conn->query("SELECT id, title, next_hearing FROM client_cases WHERE client_id=$client_id AND next_hearing IS NOT NULL AND next_hearing != ''");
-                    if ($client_cases) {
-                        while ($cc = $client_cases->fetch_assoc()) {
-                            // Avoid duplicate if already in $events
-                            $already = false;
-                            foreach ($events as $ev) {
-                                if (isset($ev['date']) && $ev['date'] == $cc['next_hearing']) {
-                                    $already = true; break;
-                                }
-                            }
-                            if (!$already) {
-                                echo "{\n    title: 'Hearing: ".addslashes($cc['title'])."',\n    start: '".$cc['next_hearing']."',\n    type: 'Hearing'\n},\n";
-                            }
-                        }
-                    }
-                    ?>
-                ],
+                events: calendarEvents,
                 eventClick: function(info) {
                     // Fill modal with event details
-                    document.getElementById('modalType').innerText = info.event.extendedProps.type || info.event.title.split(':')[0] || '';
+                    document.getElementById('modalType').innerText = info.event.extendedProps.type || '';
+                    document.getElementById('modalTitle').innerText = info.event.title || '';
                     document.getElementById('modalDate').innerText = info.event.start ? info.event.start.toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' }) : '';
                     document.getElementById('modalTime').innerText = info.event.start ? info.event.start.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }) : '';
                     document.getElementById('modalLocation').innerText = info.event.extendedProps.location || '';

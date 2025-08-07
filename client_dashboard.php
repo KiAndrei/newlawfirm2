@@ -66,7 +66,7 @@ while ($row = $notif_result->fetch_assoc()) {
         .card-title { font-size: 1.1em; color: #1976d2; margin-bottom: 8px; }
         .card-value { font-size: 2.2em; font-weight: 700; color: #222; }
         .card-description { color: #888; font-size: 1em; }
-        .dashboard-graph { background: #fff; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.07); padding: 24px 32px; margin-bottom: 32px; }
+        .dashboard-graph { background: #fff; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.07); padding: 16px 24px; margin-bottom: 24px; }
         @media (max-width: 900px) { .dashboard-cards { flex-direction: column; } }
         .header {
             display: flex;
@@ -264,8 +264,8 @@ while ($row = $notif_result->fetch_assoc()) {
             </div>
         </div>
         <div class="dashboard-graph">
-            <h2 style="margin-bottom:18px;">Case Status Distribution</h2>
-            <canvas id="caseStatusChart" height="100"></canvas>
+            <h2 style="margin-bottom:12px; font-size: 1.1rem;">Case Status Distribution</h2>
+            <canvas id="caseStatusChart" height="40"></canvas>
         </div>
     </div>
     <script>

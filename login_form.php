@@ -174,7 +174,7 @@ if (isset($_POST['submit'])) {
 
         .law-office-title {
             text-align: center;
-            font-size: 28px;
+            font-size: 44px;
             font-weight: 700;
             color: #fff0f0;
             font-family: 'Roboto Slab', serif;
@@ -462,6 +462,204 @@ if (isset($_POST['submit'])) {
                 font-size: 15px;
             }
         }
+
+        /* Modal Styles */
+        .blurred > *:not(.modal) {
+            filter: blur(4px) !important;
+            pointer-events: none;
+            user-select: none;
+        }
+
+        .modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: rgba(0, 0, 0, 0.5);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 2000;
+            backdrop-filter: blur(5px);
+        }
+
+        .modal-content {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            padding: 40px;
+            max-width: 450px;
+            width: 90%;
+            position: relative;
+            animation: modalSlideIn 0.4s ease;
+        }
+
+        @keyframes modalSlideIn {
+            from {
+                transform: translateY(-50px);
+                opacity: 0;
+            }
+            to {
+                transform: translateY(0);
+                opacity: 1;
+            }
+        }
+
+        .modal-header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .modal-header h2 {
+            color: #800000;
+            font-size: 28px;
+            font-weight: 600;
+            margin-bottom: 10px;
+        }
+
+        .modal-header p {
+            color: #666;
+            font-size: 16px;
+            margin: 0;
+        }
+
+        .modal-form {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .form-group {
+            position: relative;
+        }
+
+        .form-group label {
+            display: block;
+            color: #333;
+            font-weight: 500;
+            margin-bottom: 8px;
+            font-size: 14px;
+        }
+
+        .form-group input {
+            width: 100%;
+            padding: 15px;
+            border: 2px solid #e1e5e9;
+            border-radius: 10px;
+            font-size: 16px;
+            transition: all 0.3s ease;
+            background: #f8f9fa;
+        }
+
+        .form-group input:focus {
+            outline: none;
+            border-color: #800000;
+            background: white;
+            box-shadow: 0 0 0 3px rgba(128, 0, 0, 0.1);
+        }
+
+        .password-field {
+            position: relative;
+        }
+
+        .password-toggle {
+            position: absolute;
+            right: 15px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: none;
+            border: none;
+            color: #666;
+            cursor: pointer;
+            font-size: 16px;
+            transition: color 0.3s ease;
+        }
+
+        .password-toggle:hover {
+            color: #800000;
+        }
+
+        .password-requirements {
+            background: #f8f9fa;
+            border-radius: 8px;
+            padding: 15px;
+            margin-top: 10px;
+        }
+
+        .password-requirements h4 {
+            color: #333;
+            font-size: 14px;
+            margin-bottom: 8px;
+            font-weight: 600;
+        }
+
+        .password-requirements ul {
+            margin: 0;
+            padding-left: 20px;
+            color: #666;
+            font-size: 12px;
+            line-height: 1.4;
+        }
+
+        .password-requirements li {
+            margin-bottom: 4px;
+        }
+
+        .modal-btn {
+            background: linear-gradient(135deg, #800000, #a94442);
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-top: 10px;
+        }
+
+        .modal-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(128, 0, 0, 0.3);
+        }
+
+        .modal-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .close-modal {
+            position: absolute;
+            top: 15px;
+            right: 20px;
+            background: none;
+            border: none;
+            font-size: 24px;
+            color: #999;
+            cursor: pointer;
+            transition: color 0.3s ease;
+        }
+
+        .close-modal:hover {
+            color: #800000;
+        }
+
+        @media (max-width: 768px) {
+            .modal-content {
+                padding: 30px 20px;
+                margin: 20px;
+            }
+
+            .modal-header h2 {
+                font-size: 24px;
+            }
+
+            .modal-header p {
+                font-size: 14px;
+            }
+        }
     </style>
 </head>
 <body>
@@ -471,6 +669,14 @@ if (isset($_POST['submit'])) {
             <button onclick="closePopup()">OK</button>
         </div>
         <?php unset($_SESSION['error']); ?>
+    <?php endif; ?>
+
+    <?php if (isset($_SESSION['success'])): ?>
+        <div class="error-popup" style="background: #28a745;">
+            <p><?php echo $_SESSION['success']; ?></p>
+            <button onclick="closePopup()">OK</button>
+        </div>
+        <?php unset($_SESSION['success']); ?>
     <?php endif; ?>
 
     <div class="left-container">
@@ -498,7 +704,7 @@ if (isset($_POST['submit'])) {
                 </div>
 
                 <div class="form-links">
-                    <a href="#">Forgot Password?</a>
+                    <a href="#" onclick="showForgotPasswordModal()">Forgot Password?</a>
                 </div>
 
                 <input type="submit" name="submit" value="Login" class="form-btn">
@@ -530,7 +736,254 @@ if (isset($_POST['submit'])) {
         function closePopup() {
             document.querySelector('.error-popup').style.display = 'none';
         }
+
+        function showForgotPasswordModal() {
+            document.getElementById('forgotPasswordModal').style.display = 'flex';
+            document.body.classList.add('blurred');
+        }
+
+        function closeForgotPasswordModal() {
+            document.getElementById('forgotPasswordModal').style.display = 'none';
+            document.body.classList.remove('blurred');
+        }
+
+        function submitForgotPassword() {
+            const email = document.getElementById('forgotEmail').value;
+            if (!email) {
+                alert('Please enter your email address');
+                return;
+            }
+
+            // Create form data
+            const formData = new FormData();
+            formData.append('email', email);
+            formData.append('submit', 'true');
+
+            // Send AJAX request
+            fetch('forgot_password_ajax.php', {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    alert('OTP has been sent to your email address.');
+                    showOtpVerificationModal();
+                } else {
+                    alert(data.error || 'An error occurred. Please try again.');
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('An error occurred. Please try again.');
+            });
+        }
+
+        function showOtpVerificationModal() {
+            document.getElementById('forgotPasswordModal').style.display = 'none';
+            document.getElementById('otpVerificationModal').style.display = 'flex';
+        }
+
+        function closeOtpVerificationModal() {
+            document.getElementById('otpVerificationModal').style.display = 'none';
+            document.body.classList.remove('blurred');
+        }
+
+        function verifyOtp() {
+            const otp = document.getElementById('otpInput').value;
+            if (!otp) {
+                alert('Please enter the OTP');
+                return;
+            }
+
+            // Create form data
+            const formData = new FormData();
+            formData.append('otp', otp);
+            formData.append('verify_otp', 'true');
+
+            // Send AJAX request
+            fetch('verify_otp_ajax.php', {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    alert('OTP verified successfully!');
+                    showPasswordResetModal();
+                } else {
+                    alert(data.error || 'An error occurred. Please try again.');
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('An error occurred. Please try again.');
+            });
+        }
+
+        function showPasswordResetModal() {
+            document.getElementById('otpVerificationModal').style.display = 'none';
+            document.getElementById('passwordResetModal').style.display = 'flex';
+        }
+
+        function closePasswordResetModal() {
+            document.getElementById('passwordResetModal').style.display = 'none';
+            document.body.classList.remove('blurred');
+        }
+
+        function resetPassword() {
+            const newPassword = document.getElementById('newPassword').value;
+            const confirmPassword = document.getElementById('confirmPassword').value;
+            
+            if (!newPassword || !confirmPassword) {
+                alert('Please fill in all fields');
+                return;
+            }
+
+            // Validate password requirements
+            const requirements = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[_@#*%])[A-Za-z\d_@#*%]{8,}$/;
+            if (!requirements.test(newPassword)) {
+                alert('Password must be at least 8 characters, include uppercase and lowercase letters, at least one number, and at least one special character (_ @ # * %).');
+                return;
+            }
+
+            if (newPassword !== confirmPassword) {
+                alert('Passwords do not match!');
+                return;
+            }
+
+            // Create form data
+            const formData = new FormData();
+            formData.append('new_password', newPassword);
+            formData.append('confirm_password', confirmPassword);
+            formData.append('reset_password', 'true');
+
+            // Send AJAX request
+            fetch('reset_password_ajax.php', {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    alert('Password reset successful! You can now login with your new password.');
+                    closePasswordResetModal();
+                    window.location.reload();
+                } else {
+                    alert(data.error || 'An error occurred. Please try again.');
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('An error occurred. Please try again.');
+            });
+        }
+
+        function togglePasswordVisibility(fieldId, button) {
+            const field = document.getElementById(fieldId);
+            const icon = button.querySelector('i');
+            if (field.type === 'password') {
+                field.type = 'text';
+                icon.classList.replace('fa-eye', 'fa-eye-slash');
+            } else {
+                field.type = 'password';
+                icon.classList.replace('fa-eye-slash', 'fa-eye');
+            }
+        }
     </script>
+
+    <!-- Forgot Password Modal -->
+    <div class="modal" id="forgotPasswordModal">
+        <div class="modal-content">
+            <button class="close-modal" onclick="closeForgotPasswordModal()">&times;</button>
+            
+            <div class="modal-header">
+                <h2>Forgot Password</h2>
+                <p>Enter your email address to receive a password reset OTP</p>
+            </div>
+
+            <div class="modal-form">
+                <div class="form-group">
+                    <label for="forgotEmail">Email Address</label>
+                    <input type="email" id="forgotEmail" placeholder="Enter your email address" required>
+                </div>
+
+                <button type="button" class="modal-btn" onclick="submitForgotPassword()">
+                    Send Reset Link
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- OTP Verification Modal -->
+    <div class="modal" id="otpVerificationModal">
+        <div class="modal-content">
+            <button class="close-modal" onclick="closeOtpVerificationModal()">&times;</button>
+            
+            <div class="modal-header">
+                <h2>Verify OTP</h2>
+                <p>Enter the 6-digit OTP sent to your email address</p>
+            </div>
+
+            <div class="modal-form">
+                <div class="form-group">
+                    <label for="otpInput">OTP Code</label>
+                    <input type="text" id="otpInput" maxlength="6" pattern="\d{6}" placeholder="Enter 6-digit OTP" required>
+                </div>
+
+                <button type="button" class="modal-btn" onclick="verifyOtp()">
+                    Verify OTP
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Password Reset Modal -->
+    <div class="modal" id="passwordResetModal">
+        <div class="modal-content">
+            <button class="close-modal" onclick="closePasswordResetModal()">&times;</button>
+            
+            <div class="modal-header">
+                <h2>Reset Password</h2>
+                <p>Enter your new password</p>
+            </div>
+
+            <div class="modal-form">
+                <div class="form-group">
+                    <label for="newPassword">New Password</label>
+                    <div class="password-field">
+                        <input type="password" id="newPassword" placeholder="Enter new password" required>
+                        <button type="button" class="password-toggle" onclick="togglePasswordVisibility('newPassword', this)">
+                            <i class="fas fa-eye"></i>
+                        </button>
+                    </div>
+                    <div class="password-requirements">
+                        <h4>Password Requirements:</h4>
+                        <ul>
+                            <li>At least 8 characters</li>
+                            <li>Must include uppercase and lowercase letters</li>
+                            <li>Must include at least one number</li>
+                            <li>Must include at least one special character (_ @ # * %)</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="confirmPassword">Confirm New Password</label>
+                    <div class="password-field">
+                        <input type="password" id="confirmPassword" placeholder="Confirm new password" required>
+                        <button type="button" class="password-toggle" onclick="togglePasswordVisibility('confirmPassword', this)">
+                            <i class="fas fa-eye"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <button type="button" class="modal-btn" onclick="resetPassword()">
+                    Reset Password
+                </button>
+            </div>
+        </div>
+    </div>
 
     <script src="https://kit.fontawesome.com/cc86d7b31d.js" crossorigin="anonymous"></script>
 </body>

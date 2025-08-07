@@ -150,7 +150,7 @@ if (isset($_POST['verify_otp'])) {
 
         .law-office-title {
             text-align: center;
-            font-size: 22px;
+            font-size: 38px;
             font-weight: 700;
             color: #fff0f0;
             font-family: 'Roboto Slab', serif;
